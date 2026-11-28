@@ -2,3 +2,7 @@
 Cargo.lock
 *.wav
 !assets/*.wav
+
+# Agent harness: local session state
+.claude/state/
+.claude/settings.local.json
