@@ -53,6 +53,55 @@ cargo run --features full -- serve 0.0.0.0:8421
 On Debian/Ubuntu/Mint, `./setup.sh` installs the toolchain + system libs and a
 udev rule for the MK2.
 
+### CachyOS / Arch: AppImage
+
+Download `SoupMashine-<version>-x86_64.AppImage`, then:
+
+```bash
+chmod +x SoupMashine-*-x86_64.AppImage
+./SoupMashine-*-x86_64.AppImage serve 0.0.0.0:8421
+```
+
+It uses the system's ALSA and udev (`alsa-lib`, `systemd-libs`; both are in a
+default CachyOS install). To use the MK2 without root, add the udev rule once:
+
+```bash
+printf '%s\n' \
+  'SUBSYSTEM=="usb", ATTR{idVendor}=="17cc", MODE="0666"' \
+  'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="17cc", MODE="0666"' \
+  | sudo tee /etc/udev/rules.d/50-maschine.rules
+sudo udevadm control --reload-rules && sudo udevadm trigger
+```
+
+Build it yourself with `packaging/appimage/build-appimage.sh` (x86_64 Linux).
+
+## Plugin: SoupMashine Drums (VST3 / CLAP)
+
+The engine's 16-pad drum kit also ships as an instrument plugin for Linux DAWs
+(Bitwig, Reaper, Ardour, …), in [`plugin/`](plugin/), built with
+[nih-plug](https://github.com/robbert-vdh/nih-plug). MIDI notes 36–51 (C1–D#2)
+play pads 1–16 in MK2 order; it has one parameter, Gain.
+
+```bash
+cargo xtask bundle soupmashine-plugin --release   # -> target/bundled/
+```
+
+Install by copying the bundles to where hosts look for them:
+
+```bash
+mkdir -p ~/.vst3 ~/.clap
+cp -r "SoupMashine Drums.vst3" ~/.vst3/
+cp "SoupMashine Drums.clap" ~/.clap/
+```
+
+The plugin is **GPL-3.0-or-later** because the VST3 bindings it links are
+GPLv3; the rest of SoupMashine remains MIT.
+
+Validation (Linux x86_64 and arm64): Steinberg's VST3 `validator` passes all 47
+tests. `clap-validator` passes 32 of 44; the 4 failures are its state
+save/load tests, which nih-plug's own example plugins fail identically at the
+pinned nih-plug commit, so they come from the framework, not this plugin.
+
 ## Architecture
 
 ```

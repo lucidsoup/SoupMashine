@@ -50,7 +50,11 @@ fi
 RULE=/etc/udev/rules.d/50-maschine.rules
 if [ ! -f "$RULE" ]; then
   say "Installing udev rule for Native Instruments devices"
-  echo 'SUBSYSTEM=="usb", ATTR{idVendor}=="17cc", MODE="0666"' | sudo tee "$RULE" >/dev/null
+  # The hidraw line is the one the app needs (hidapi opens /dev/hidraw*); the
+  # usb line covers raw USB access for the probe/list tools.
+  printf '%s\n' \
+    'SUBSYSTEM=="usb", ATTR{idVendor}=="17cc", MODE="0666"' \
+    'SUBSYSTEM=="hidraw", ATTRS{idVendor}=="17cc", MODE="0666"' | sudo tee "$RULE" >/dev/null
   sudo udevadm control --reload-rules
   sudo udevadm trigger
   warn "If the MK2 was already plugged in, unplug and replug it now."
