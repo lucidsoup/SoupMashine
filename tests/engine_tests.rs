@@ -53,7 +53,7 @@ fn stereo_output_is_balanced() {
     let mut out = vec![0f32; 1000 * 2];
     engine.render(&mut out, 2);
     // Left and right channels are mirror copies in this mono-summed engine.
-    for frame in out.chunks_exact(2) {
+    for frame in out.as_chunks::<2>().0 {
         assert!((frame[0] - frame[1]).abs() < 1e-6);
     }
 }

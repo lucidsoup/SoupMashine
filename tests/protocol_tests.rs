@@ -110,7 +110,13 @@ fn display_encoder_wraps_at_1000() {
     // Back across the wrap by two steps' worth is -2.
     values[2] = 1000 - step - step / 2;
     let events = parser.parse(&button_report(0, values));
-    assert_eq!(events, vec![InputEvent::Encoder { index: 3, delta: -2 }]);
+    assert_eq!(
+        events,
+        vec![InputEvent::Encoder {
+            index: 3,
+            delta: -2
+        }]
+    );
 }
 
 #[test]
@@ -234,7 +240,11 @@ fn button_leds_land_in_measured_slots() {
     assert_eq!(reports.buttons[1 + 8], 100);
     assert_eq!(reports.buttons[1 + 23], 90);
     // Only those three bytes are lit across both reports.
-    let lit = reports.groups[1..].iter().chain(&reports.buttons[1..]).filter(|&&b| b != 0).count();
+    let lit = reports.groups[1..]
+        .iter()
+        .chain(&reports.buttons[1..])
+        .filter(|&&b| b != 0)
+        .count();
     assert_eq!(lit, 3);
 }
 

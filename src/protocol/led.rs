@@ -50,10 +50,9 @@ impl LedState {
         let mut buf = vec![0u8; 1 + PAD_LED_DATA_LEN];
         buf[0] = PAD_LED_REPORT_ID;
         // RGB triplets follow immediately after the report id, in report order.
-        for logical in 0..NUM_PADS {
+        for (logical, &c) in self.pads.iter().enumerate() {
             let pos = logical_to_report_pos(logical);
             let off = 1 + pos * 3;
-            let c = self.pads[logical];
             buf[off] = c.r;
             buf[off + 1] = c.g;
             buf[off + 2] = c.b;
@@ -67,8 +66,7 @@ impl LedState {
         // Each group button has two RGB LEDs: 6 data bytes per group, A..H in
         // order. Both LEDs get the same color. (CONFIRMED on hardware, including
         // R, G, B byte order within each LED.)
-        for g in 0..NUM_GROUPS {
-            let c = self.groups[g];
+        for (g, &c) in self.groups.iter().enumerate() {
             for led in 0..2 {
                 let off = 1 + g * 6 + led * 3;
                 buf[off] = c.r;

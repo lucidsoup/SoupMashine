@@ -46,7 +46,7 @@ pub fn build_leds(app: &App, engine: &Engine) -> LedState {
         }
         PadMode::Step => {
             let track = app.active_track;
-            for pad in 0..NUM_PADS {
+            for (pad, led) in leds.pads.iter_mut().enumerate() {
                 let step = app.page * 16 + pad;
                 let mut c = Color::BLACK;
                 if step < seq.pattern.steps {
@@ -59,7 +59,7 @@ pub fn build_leds(app: &App, engine: &Engine) -> LedState {
                         c = Color::WHITE;
                     }
                 }
-                leds.pads[pad] = c;
+                *led = c;
             }
         }
     }
