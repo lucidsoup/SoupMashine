@@ -1,7 +1,7 @@
 //! Maschine MK2 button identifiers.
 //!
-//! Buttons are packed one-bit-each into 7 bytes (56 bits) of input report 0x01,
-//! per the device's HID report descriptor.
+//! The 48 buttons are bits 0..=47 of the 7-byte button field in input report
+//! 0x01 (the descriptor's 56 bits include a constant status bit, masked off).
 //! The exact bit position of each named button (the enum discriminant below)
 //! follows the layout used by the `cabl` library. The handful actually used by
 //! the groovebox (transport + edit buttons) are wired up in `app.rs`; the rest
@@ -71,20 +71,10 @@ pub enum Button {
     Aux45 = 45,
     Aux46 = 46,
     Aux47 = 47,
-    // Seventh button byte (bits 48..55). Present in the descriptor; which
-    // physical buttons land here is unverified.
-    Aux48 = 48,
-    Aux49 = 49,
-    Aux50 = 50,
-    Aux51 = 51,
-    Aux52 = 52,
-    Aux53 = 53,
-    Aux54 = 54,
-    Aux55 = 55,
 }
 
 impl Button {
-    /// Bit index (0..55) of this button inside the 7-byte button field.
+    /// Bit index (0..47) of this button inside the button field.
     pub fn bit_index(self) -> usize {
         self as usize
     }
@@ -141,14 +131,6 @@ impl Button {
             Aux45 => "AUX45",
             Aux46 => "AUX46",
             Aux47 => "AUX47",
-            Aux48 => "AUX48",
-            Aux49 => "AUX49",
-            Aux50 => "AUX50",
-            Aux51 => "AUX51",
-            Aux52 => "AUX52",
-            Aux53 => "AUX53",
-            Aux54 => "AUX54",
-            Aux55 => "AUX55",
         }
     }
 }
@@ -157,7 +139,7 @@ impl TryFrom<usize> for Button {
     type Error = ();
     fn try_from(value: usize) -> Result<Self, Self::Error> {
         if value < super::device::NUM_BUTTONS {
-            // Safe: enum is repr(u8) with contiguous discriminants 0..56.
+            // Safe: enum is repr(u8) with contiguous discriminants 0..48.
             Ok(unsafe { core::mem::transmute::<u8, Button>(value as u8) })
         } else {
             Err(())

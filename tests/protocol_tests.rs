@@ -96,39 +96,57 @@ fn main_encoder_delta_wraps() {
 
 #[test]
 fn display_encoder_wraps_at_1000() {
+    let step = device::ENCODER_COUNTS_PER_STEP as u16;
     let mut parser = InputParser::new();
     let mut values = [500u16; 8];
-    values[2] = 999;
+    values[2] = 1000 - step / 2;
     parser.parse(&button_report(0, values));
 
-    // 999 -> 0 is one detent forward, not -999.
-    values[2] = 0;
+    // Crossing 999 -> 0 by one step's worth of counts is +1, not about -1000.
+    values[2] = step / 2;
     let events = parser.parse(&button_report(0, values));
     assert_eq!(events, vec![InputEvent::Encoder { index: 3, delta: 1 }]);
 
-    // 0 -> 998 is two detents back.
-    values[2] = 998;
+    // Back across the wrap by two steps' worth is -2.
+    values[2] = 1000 - step - step / 2;
     let events = parser.parse(&button_report(0, values));
     assert_eq!(events, vec![InputEvent::Encoder { index: 3, delta: -2 }]);
 }
 
 #[test]
-fn seventh_button_byte_does_not_move_encoders() {
+fn display_encoder_accumulates_partial_steps() {
+    let step = device::ENCODER_COUNTS_PER_STEP as u16;
     let mut parser = InputParser::new();
-    parser.parse(&button_report(0, [0; 8]));
+    let mut values = [0u16; 8];
+    parser.parse(&button_report(0, values));
 
-    // Press a button in the 7th byte (bit 48). Under the old 6-byte layout
-    // this byte was misread as the main encoder.
+    // Less than a step emits nothing...
+    values[0] = step - 1;
+    assert!(parser.parse(&button_report(0, values)).is_empty());
+    // ...but the remainder is kept, so one more count completes the step.
+    values[0] = step;
+    assert_eq!(
+        parser.parse(&button_report(0, values)),
+        vec![InputEvent::Encoder { index: 1, delta: 1 }]
+    );
+
+    // A large jump in one report (the hardware sends 80+ counts) is several steps.
+    values[0] = step + 8 * step;
+    assert_eq!(
+        parser.parse(&button_report(0, values)),
+        vec![InputEvent::Encoder { index: 1, delta: 8 }]
+    );
+}
+
+#[test]
+fn status_bit_48_is_not_a_button() {
+    // The hardware holds bit 48 high from the very first report. It must not
+    // produce a phantom press, and must not disturb the encoders.
+    let mut parser = InputParser::new();
     let mut report = button_report(0, [0; 8]);
     report[7] = 0x01;
-    let events = parser.parse(&report);
-    assert_eq!(
-        events,
-        vec![InputEvent::Button {
-            button: Button::Aux48,
-            pressed: true,
-        }]
-    );
+    assert!(parser.parse(&report).is_empty());
+    assert!(parser.parse(&report).is_empty());
 }
 
 #[test]

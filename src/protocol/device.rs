@@ -22,10 +22,16 @@ pub const USB_INTERFACE: u8 = 0;
 
 pub const NUM_PADS: usize = 16;
 pub const NUM_GROUPS: usize = 8;
-/// One bit per button in input report 0x01. (CONFIRMED: the HID report
-/// descriptor declares 56 x 1-bit fields, i.e. 7 bytes, not 48/6.)
-pub const NUM_BUTTONS: usize = 56;
-pub const BUTTON_BYTES: usize = NUM_BUTTONS / 8;
+/// Physical buttons: bits 0..=47 of input report 0x01. (CONFIRMED on hardware:
+/// all 48 bits produce clean press/release edges.)
+pub const NUM_BUTTONS: usize = 48;
+/// The descriptor declares 56 x 1-bit fields, so the button field is 7 bytes
+/// even though only 48 bits are buttons. (CONFIRMED: HID report descriptor)
+pub const BUTTON_BYTES: usize = 7;
+/// Bit 48 is held high at rest and never changes, and bits 49..=55 never fire.
+/// They aren't buttons, so they're masked off before edge detection.
+/// (CONFIRMED on hardware)
+pub const BUTTON_MASK: u64 = (1 << NUM_BUTTONS) - 1;
 /// Main encoder (index 0) plus the eight display encoders (1..=8).
 pub const NUM_ENCODERS: usize = 9;
 
@@ -33,7 +39,7 @@ pub const NUM_ENCODERS: usize = 9;
 //
 // From the MK2's own HID report descriptor, read off a physical unit via the
 // macOS IORegistry:
-//   bytes 1..=7   56 x 1-bit buttons
+//   bytes 1..=7   56 x 1-bit fields: buttons in bits 0..=47, bit 48 a constant flag
 //   byte  8       2 x 4-bit fields (0..15); the main encoder is the low nibble
 //   bytes 9..=24  8 x 16-bit little-endian display encoders, logical range 0..999
 // Total: 1 + 24 = 25 bytes.
@@ -45,6 +51,10 @@ pub const ENCODER_OFFSET: usize = MAIN_ENCODER_OFFSET + 1;
 /// Display encoders count 0..=999 and wrap, so deltas are taken modulo 1000.
 /// (CONFIRMED: descriptor logical maximum is 999)
 pub const ENCODER_RANGE: i32 = 1000;
+/// Display encoders are high resolution: a single report can move 80+ counts.
+/// Raw counts are accumulated and emitted as steps of this many counts.
+/// (VERIFY: pending a one-full-turn calibration on hardware)
+pub const ENCODER_COUNTS_PER_STEP: i32 = 10;
 /// Full length of input report 0x01, including the id. (CONFIRMED)
 pub const INPUT_REPORT_BUTTONS_LEN: usize = ENCODER_OFFSET + 8 * 2;
 /// Full length of input report 0x20 (32 x 16-bit pad entries), including the id. (CONFIRMED)
