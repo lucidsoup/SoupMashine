@@ -204,3 +204,18 @@ fn framebuffer_text_sets_pixels() {
     let any = (0..7).any(|y| (0..5).any(|x| fb.get_pixel(x, y)));
     assert!(any, "expected text rendering to set some pixels");
 }
+
+#[test]
+fn button_bits_match_hardware_capture() {
+    // Bit positions measured on a physical MK2 with a guided capture.
+    assert_eq!(Button::Display1.bit_index(), 0);
+    assert_eq!(Button::Control.bit_index(), 9);
+    assert_eq!(Button::GroupA.bit_index(), 24);
+    assert_eq!(Button::Play.bit_index(), 36);
+    assert_eq!(Button::Shift.bit_index(), 39);
+    assert_eq!(Button::Mute.bit_index(), 47);
+    for bit in 0..device::NUM_BUTTONS {
+        let button = Button::try_from(bit).expect("every bit 0..48 is a button");
+        assert_eq!(button.bit_index(), bit);
+    }
+}

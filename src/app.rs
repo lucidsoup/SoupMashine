@@ -97,7 +97,7 @@ impl App {
                     PadMode::Step => PadMode::Play,
                 };
             }
-            Button::Erase | Button::Clear => {
+            Button::Erase => {
                 if self.shift {
                     engine.sequencer.pattern.clear();
                 } else {

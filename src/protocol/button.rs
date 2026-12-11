@@ -2,75 +2,74 @@
 //!
 //! The 48 buttons are bits 0..=47 of the 7-byte button field in input report
 //! 0x01 (the descriptor's 56 bits include a constant status bit, masked off).
-//! The exact bit position of each named button (the enum discriminant below)
-//! follows the layout used by the `cabl` library. The handful actually used by
-//! the groovebox (transport + edit buttons) are wired up in `app.rs`; the rest
-//! are defined so the mapping is complete and easy to correct against hardware.
 //!
-//! NOTE (VERIFY): the precise discriminant-to-physical-button assignment should
-//! be confirmed on a real unit. They are centralized here so a fix is one edit.
+//! Every discriminant below is the bit index measured on a physical MK2 with a
+//! guided capture (press each labelled button, record the bit that changes).
+//! Bits 19..=21 fire but weren't identified, so they stay `Aux`.
+//!
+//! NOTE (VERIFY): the button LED report (0x82) is indexed by `bit_index()` in
+//! `led.rs`. Only the input side was measured; LED order may differ.
 
 use core::convert::TryFrom;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 #[repr(u8)]
 pub enum Button {
-    // Row above the left display
-    F1 = 0,
-    F2 = 1,
-    F3 = 2,
-    Control = 3,
-    Nav = 4,
-    NavLeft = 5,
-    NavRight = 6,
-    MainMenu = 7,
-    // Row above the right display
-    Browse = 8,
-    Sampling = 9,
-    BrowseLeft = 10,
-    BrowseRight = 11,
-    All = 12,
-    AutoWrite = 13,
-    // Group buttons A..H live in the group LED report, not here.
-    // Pad-mode column
-    Scene = 14,
-    Pattern = 15,
-    PadMode = 16,
-    View = 17,
-    Duplicate = 18,
-    Select = 19,
-    Solo = 20,
-    Mute = 21,
-    // Transport
-    Restart = 22,
-    StepLeft = 23,
-    StepRight = 24,
-    Grid = 25,
-    Play = 26,
-    Rec = 27,
-    Erase = 28,
-    Shift = 29,
+    // Row of eight buttons above the two displays, left to right
+    Display1 = 0,
+    Display2 = 1,
+    Display3 = 2,
+    Display4 = 3,
+    Display5 = 4,
+    Display6 = 5,
+    Display7 = 6,
+    Display8 = 7,
+    // Top-left section
+    Step = 8,
+    Control = 9,
+    Browse = 10,
+    Sampling = 11,
+    PageLeft = 12,
+    PageRight = 13,
+    All = 14,
+    Auto = 15,
     // Master section
-    Volume = 30,
-    Swing = 31,
-    Tempo = 32,
-    Master = 33,
-    Group = 34,
-    // Edit section
-    Note = 35,
-    Repeat = 36,
-    Snap = 37,
-    Quantize = 38,
-    Clear = 39,
-    Copy = 40,
-    Paste = 41,
-    Enter = 42,
-    // Spare / unmapped
-    Aux43 = 43,
-    Aux44 = 44,
-    Aux45 = 45,
-    Aux46 = 46,
-    Aux47 = 47,
+    Volume = 16,
+    Swing = 17,
+    Tempo = 18,
+    Aux19 = 19,
+    Aux20 = 20,
+    Aux21 = 21,
+    NoteRepeat = 22,
+    /// Pushing the big (main) encoder.
+    EncoderPush = 23,
+    // Group buttons
+    GroupA = 24,
+    GroupB = 25,
+    GroupC = 26,
+    GroupD = 27,
+    GroupE = 28,
+    GroupF = 29,
+    GroupG = 30,
+    GroupH = 31,
+    // Transport
+    Restart = 32,
+    StepLeft = 33,
+    StepRight = 34,
+    Grid = 35,
+    Play = 36,
+    Rec = 37,
+    Erase = 38,
+    Shift = 39,
+    // Pad-mode column
+    Scene = 40,
+    Pattern = 41,
+    PadMode = 42,
+    Navigate = 43,
+    Duplicate = 44,
+    Select = 45,
+    Solo = 46,
+    Mute = 47,
 }
 
 impl Button {
@@ -83,28 +82,38 @@ impl Button {
     pub fn name(self) -> &'static str {
         use Button::*;
         match self {
-            F1 => "F1",
-            F2 => "F2",
-            F3 => "F3",
+            Display1 => "DISPLAY1",
+            Display2 => "DISPLAY2",
+            Display3 => "DISPLAY3",
+            Display4 => "DISPLAY4",
+            Display5 => "DISPLAY5",
+            Display6 => "DISPLAY6",
+            Display7 => "DISPLAY7",
+            Display8 => "DISPLAY8",
+            Step => "STEP",
             Control => "CONTROL",
-            Nav => "NAV",
-            NavLeft => "NAV<",
-            NavRight => "NAV>",
-            MainMenu => "MENU",
             Browse => "BROWSE",
             Sampling => "SAMPLING",
-            BrowseLeft => "BROWSE<",
-            BrowseRight => "BROWSE>",
+            PageLeft => "PAGE<",
+            PageRight => "PAGE>",
             All => "ALL",
-            AutoWrite => "AUTO",
-            Scene => "SCENE",
-            Pattern => "PATTERN",
-            PadMode => "PADMODE",
-            View => "VIEW",
-            Duplicate => "DUPLICATE",
-            Select => "SELECT",
-            Solo => "SOLO",
-            Mute => "MUTE",
+            Auto => "AUTO",
+            Volume => "VOLUME",
+            Swing => "SWING",
+            Tempo => "TEMPO",
+            Aux19 => "AUX19",
+            Aux20 => "AUX20",
+            Aux21 => "AUX21",
+            NoteRepeat => "NOTE REPEAT",
+            EncoderPush => "ENCODER PUSH",
+            GroupA => "GROUP A",
+            GroupB => "GROUP B",
+            GroupC => "GROUP C",
+            GroupD => "GROUP D",
+            GroupE => "GROUP E",
+            GroupF => "GROUP F",
+            GroupG => "GROUP G",
+            GroupH => "GROUP H",
             Restart => "RESTART",
             StepLeft => "STEP<",
             StepRight => "STEP>",
@@ -113,24 +122,14 @@ impl Button {
             Rec => "REC",
             Erase => "ERASE",
             Shift => "SHIFT",
-            Volume => "VOLUME",
-            Swing => "SWING",
-            Tempo => "TEMPO",
-            Master => "MASTER",
-            Group => "GROUP",
-            Note => "NOTE",
-            Repeat => "REPEAT",
-            Snap => "SNAP",
-            Quantize => "QUANTIZE",
-            Clear => "CLEAR",
-            Copy => "COPY",
-            Paste => "PASTE",
-            Enter => "ENTER",
-            Aux43 => "AUX43",
-            Aux44 => "AUX44",
-            Aux45 => "AUX45",
-            Aux46 => "AUX46",
-            Aux47 => "AUX47",
+            Scene => "SCENE",
+            Pattern => "PATTERN",
+            PadMode => "PAD MODE",
+            Navigate => "NAVIGATE",
+            Duplicate => "DUPLICATE",
+            Select => "SELECT",
+            Solo => "SOLO",
+            Mute => "MUTE",
         }
     }
 }
