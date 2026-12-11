@@ -65,8 +65,8 @@ impl LedState {
         let mut buf = vec![0u8; 1 + GROUP_LED_DATA_LEN];
         buf[0] = GROUP_LED_REPORT_ID;
         // Each group button has two RGB LEDs: 6 data bytes per group, A..H in
-        // order. Both LEDs get the same color. (CONFIRMED offsets; the R/G/B
-        // byte order within each LED is VERIFY.)
+        // order. Both LEDs get the same color. (CONFIRMED on hardware, including
+        // R, G, B byte order within each LED.)
         for g in 0..NUM_GROUPS {
             let c = self.groups[g];
             for led in 0..2 {

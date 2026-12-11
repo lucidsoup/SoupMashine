@@ -44,7 +44,8 @@ pub const NUM_ENCODERS: usize = 9;
 //   bytes 9..=24  8 x 16-bit little-endian display encoders, logical range 0..999
 // Total: 1 + 24 = 25 bytes.
 
-/// Byte holding the main encoder nibble. (CONFIRMED offset)
+/// Byte holding the main encoder nibble. One count per detent click; the high
+/// nibble never changes. (CONFIRMED on hardware)
 pub const MAIN_ENCODER_OFFSET: usize = 1 + BUTTON_BYTES;
 /// First byte of the eight 16-bit display encoders. (CONFIRMED offset)
 pub const ENCODER_OFFSET: usize = MAIN_ENCODER_OFFSET + 1;
@@ -107,7 +108,8 @@ pub const INPUT_REPORT_PADS: u8 = 0x20;
 
 /// Mapping from a pad's position in the USB report (0..15) to its physical pad
 /// number (1..16, where 1 is the bottom-left pad). The MK2 reports the top row
-/// first. (CONFIRMED ordering, per cabl.)
+/// first. Pad LED slots follow the same order. (CONFIRMED on hardware: each
+/// pad pressed and each pad LED lit individually.)
 pub const PAD_REPORT_TO_PHYSICAL: [u8; NUM_PADS] = [
     13, 14, 15, 16, // top row
     9, 10, 11, 12, //
