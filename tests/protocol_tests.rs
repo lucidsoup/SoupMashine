@@ -41,7 +41,7 @@ fn pad_below_threshold_is_not_a_press() {
 fn button_report_decodes_edges() {
     let mut parser = InputParser::new();
     let idx = Button::Play.bit_index();
-    let mut report = [0u8; 1 + 6];
+    let mut report = [0u8; device::INPUT_REPORT_BUTTONS_LEN];
     report[0] = device::INPUT_REPORT_BUTTONS;
     report[1 + idx / 8] = 1 << (idx % 8);
 
@@ -52,7 +52,8 @@ fn button_report_decodes_edges() {
     }));
 
     // Releasing it (all zero) yields the release edge.
-    let release = [device::INPUT_REPORT_BUTTONS, 0, 0, 0, 0, 0, 0];
+    let mut release = [0u8; device::INPUT_REPORT_BUTTONS_LEN];
+    release[0] = device::INPUT_REPORT_BUTTONS;
     let events = parser.parse(&release);
     assert!(events.contains(&InputEvent::Button {
         button: Button::Play,
@@ -60,15 +61,98 @@ fn button_report_decodes_edges() {
     }));
 }
 
+/// Builds a full 25-byte report 0x01 with the given main encoder nibble and
+/// display encoder values, laid out per the MK2's HID report descriptor.
+fn button_report(main: u8, encoders: [u16; 8]) -> [u8; device::INPUT_REPORT_BUTTONS_LEN] {
+    let mut report = [0u8; device::INPUT_REPORT_BUTTONS_LEN];
+    report[0] = device::INPUT_REPORT_BUTTONS;
+    report[device::MAIN_ENCODER_OFFSET] = main;
+    for (i, value) in encoders.iter().enumerate() {
+        let off = device::ENCODER_OFFSET + i * 2;
+        report[off..off + 2].copy_from_slice(&value.to_le_bytes());
+    }
+    report
+}
+
+#[test]
+fn input_report_layout_matches_hid_descriptor() {
+    // 1 id + 7 button bytes + 1 encoder-nibble byte + 8 x u16 = 25.
+    assert_eq!(device::INPUT_REPORT_BUTTONS_LEN, 25);
+    assert_eq!(device::MAIN_ENCODER_OFFSET, 8);
+    assert_eq!(device::ENCODER_OFFSET, 9);
+    assert_eq!(device::INPUT_REPORT_PADS_LEN, 65);
+    assert_eq!(device::DISPLAY_REPORT_LEN, 9 + device::DISPLAY_CHUNK_BYTES);
+}
+
 #[test]
 fn main_encoder_delta_wraps() {
     let mut parser = InputParser::new();
-    let make = |val: u8| [device::INPUT_REPORT_BUTTONS, 0, 0, 0, 0, 0, 0, val];
     // Prime state.
-    parser.parse(&make(0x0F));
+    parser.parse(&button_report(0x0F, [0; 8]));
     // Wrap from 0x0F to 0x00 should read as +1.
-    let events = parser.parse(&make(0x00));
+    let events = parser.parse(&button_report(0x00, [0; 8]));
     assert!(events.contains(&InputEvent::Encoder { index: 0, delta: 1 }));
+}
+
+#[test]
+fn display_encoder_wraps_at_1000() {
+    let step = device::ENCODER_COUNTS_PER_STEP as u16;
+    let mut parser = InputParser::new();
+    let mut values = [500u16; 8];
+    values[2] = 1000 - step / 2;
+    parser.parse(&button_report(0, values));
+
+    // Crossing 999 -> 0 by one step's worth of counts is +1, not about -1000.
+    values[2] = step / 2;
+    let events = parser.parse(&button_report(0, values));
+    assert_eq!(events, vec![InputEvent::Encoder { index: 3, delta: 1 }]);
+
+    // Back across the wrap by two steps' worth is -2.
+    values[2] = 1000 - step - step / 2;
+    let events = parser.parse(&button_report(0, values));
+    assert_eq!(
+        events,
+        vec![InputEvent::Encoder {
+            index: 3,
+            delta: -2
+        }]
+    );
+}
+
+#[test]
+fn display_encoder_accumulates_partial_steps() {
+    let step = device::ENCODER_COUNTS_PER_STEP as u16;
+    let mut parser = InputParser::new();
+    let mut values = [0u16; 8];
+    parser.parse(&button_report(0, values));
+
+    // Less than a step emits nothing...
+    values[0] = step - 1;
+    assert!(parser.parse(&button_report(0, values)).is_empty());
+    // ...but the remainder is kept, so one more count completes the step.
+    values[0] = step;
+    assert_eq!(
+        parser.parse(&button_report(0, values)),
+        vec![InputEvent::Encoder { index: 1, delta: 1 }]
+    );
+
+    // A large jump in one report (the hardware sends 80+ counts) is several steps.
+    values[0] = step + 8 * step;
+    assert_eq!(
+        parser.parse(&button_report(0, values)),
+        vec![InputEvent::Encoder { index: 1, delta: 8 }]
+    );
+}
+
+#[test]
+fn status_bit_48_is_not_a_button() {
+    // The hardware holds bit 48 high from the very first report. It must not
+    // produce a phantom press, and must not disturb the encoders.
+    let mut parser = InputParser::new();
+    let mut report = button_report(0, [0; 8]);
+    report[7] = 0x01;
+    assert!(parser.parse(&report).is_empty());
+    assert!(parser.parse(&report).is_empty());
 }
 
 #[test]
@@ -125,4 +209,51 @@ fn framebuffer_text_sets_pixels() {
     // The glyph 'A' has a set pixel somewhere in its top-left 5x7 box.
     let any = (0..7).any(|y| (0..5).any(|x| fb.get_pixel(x, y)));
     assert!(any, "expected text rendering to set some pixels");
+}
+
+#[test]
+fn button_bits_match_hardware_capture() {
+    // Bit positions measured on a physical MK2 with a guided capture.
+    assert_eq!(Button::Display1.bit_index(), 0);
+    assert_eq!(Button::Control.bit_index(), 9);
+    assert_eq!(Button::Enter.bit_index(), 21);
+    assert_eq!(Button::GroupA.bit_index(), 24);
+    assert_eq!(Button::Play.bit_index(), 36);
+    assert_eq!(Button::Shift.bit_index(), 39);
+    assert_eq!(Button::Mute.bit_index(), 47);
+    for bit in 0..device::NUM_BUTTONS {
+        let button = Button::try_from(bit).expect("every bit 0..48 is a button");
+        assert_eq!(button.bit_index(), bit);
+    }
+}
+
+#[test]
+fn button_leds_land_in_measured_slots() {
+    let mut leds = LedState::new();
+    leds.buttons[Button::Play.bit_index()] = 127; // transport -> report 0x81
+    leds.buttons[Button::Display1.bit_index()] = 100; // display row -> 0x82 byte 8
+    leds.buttons[Button::Mute.bit_index()] = 90; // pad-mode column -> 0x82 byte 23
+    leds.buttons[Button::EncoderPush.bit_index()] = 127; // no LED: must go nowhere
+    let reports = leds.encode();
+
+    assert_eq!(reports.groups[1 + 52], 127);
+    assert_eq!(reports.buttons[1 + 8], 100);
+    assert_eq!(reports.buttons[1 + 23], 90);
+    // Only those three bytes are lit across both reports.
+    let lit = reports.groups[1..]
+        .iter()
+        .chain(&reports.buttons[1..])
+        .filter(|&&b| b != 0)
+        .count();
+    assert_eq!(lit, 3);
+}
+
+#[test]
+fn group_color_fills_both_leds() {
+    let mut leds = LedState::new();
+    leds.groups[2] = Color::RED; // group C
+    let reports = leds.encode();
+    let base = 1 + 2 * 6;
+    assert_eq!(&reports.groups[base..base + 6], &[255, 0, 0, 255, 0, 0]);
+    assert!(reports.groups[1..base].iter().all(|&b| b == 0));
 }

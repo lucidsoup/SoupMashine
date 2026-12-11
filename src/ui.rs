@@ -46,7 +46,7 @@ pub fn build_leds(app: &App, engine: &Engine) -> LedState {
         }
         PadMode::Step => {
             let track = app.active_track;
-            for pad in 0..NUM_PADS {
+            for (pad, led) in leds.pads.iter_mut().enumerate() {
                 let step = app.page * 16 + pad;
                 let mut c = Color::BLACK;
                 if step < seq.pattern.steps {
@@ -59,7 +59,7 @@ pub fn build_leds(app: &App, engine: &Engine) -> LedState {
                         c = Color::WHITE;
                     }
                 }
-                leds.pads[pad] = c;
+                *led = c;
             }
         }
     }
@@ -69,7 +69,7 @@ pub fn build_leds(app: &App, engine: &Engine) -> LedState {
         leds.groups[app.active_track / 2] = PAD_PALETTE[app.active_track].dim(0.5);
     }
 
-    // Transport / mode button LEDs (offsets are best-effort; see protocol notes).
+    // Transport / mode button LEDs, indexed by input bit; `led.rs` maps them to LED slots.
     let set = |leds: &mut LedState, b: Button, on: bool| {
         let i = b.bit_index();
         if i < leds.buttons.len() {

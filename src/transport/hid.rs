@@ -2,7 +2,7 @@
 //!
 //! Built only with `--features hardware`. We deliberately use the hidraw backend
 //! (the kernel HID driver) rather than raw libusb: the MK2 only starts emitting
-//! its button/encoder report (report id 0x10) once the kernel's HID
+//! its button/encoder report (report id 0x01) once the kernel's HID
 //! initialization has run. Pads (0x20) stream regardless. All output (LED
 //! reports 0x80/0x81/0x82 and display frames 0xE0/0xE1) is written with the
 //! report id as the first byte, exactly as the open-maschine project does.
@@ -104,7 +104,7 @@ impl HidTransport {
     }
 
     /// Print raw input reports as the user presses controls. The pad report
-    /// (0x20) is muted so button/encoder reports (0x10) are visible.
+    /// (0x20) is muted so button/encoder reports (0x01) are visible.
     pub fn monitor_raw() -> io::Result<()> {
         use std::time::{Duration, Instant};
 

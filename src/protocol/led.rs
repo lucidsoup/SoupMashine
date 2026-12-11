@@ -50,10 +50,9 @@ impl LedState {
         let mut buf = vec![0u8; 1 + PAD_LED_DATA_LEN];
         buf[0] = PAD_LED_REPORT_ID;
         // RGB triplets follow immediately after the report id, in report order.
-        for logical in 0..NUM_PADS {
+        for (logical, &c) in self.pads.iter().enumerate() {
             let pos = logical_to_report_pos(logical);
             let off = 1 + pos * 3;
-            let c = self.pads[logical];
             buf[off] = c.r;
             buf[off + 1] = c.g;
             buf[off + 2] = c.b;
@@ -64,23 +63,53 @@ impl LedState {
     fn encode_groups(&self) -> Vec<u8> {
         let mut buf = vec![0u8; 1 + GROUP_LED_DATA_LEN];
         buf[0] = GROUP_LED_REPORT_ID;
-        // Group RGB LEDs occupy the first 24 data bytes. (VERIFY offsets.)
-        for g in 0..NUM_GROUPS {
-            let off = 1 + g * 3;
-            let c = self.groups[g];
-            buf[off] = c.r;
-            buf[off + 1] = c.g;
-            buf[off + 2] = c.b;
+        // Each group button has two RGB LEDs: 6 data bytes per group, A..H in
+        // order. Both LEDs get the same color. (CONFIRMED on hardware, including
+        // R, G, B byte order within each LED.)
+        for (g, &c) in self.groups.iter().enumerate() {
+            for led in 0..2 {
+                let off = 1 + g * 6 + led * 3;
+                buf[off] = c.r;
+                buf[off + 1] = c.g;
+                buf[off + 2] = c.b;
+            }
         }
+        // The transport buttons' LEDs live after the groups in this report.
+        self.write_button_leds(GROUP_LED_REPORT_ID, &mut buf);
         buf
     }
 
     fn encode_buttons(&self) -> Vec<u8> {
         let mut buf = vec![0u8; 1 + BUTTON_LED_DATA_LEN];
         buf[0] = BUTTON_LED_REPORT_ID;
-        // Only the first BUTTON_LED_DATA_LEN button LEDs are addressable here.
-        let n = BUTTON_LED_DATA_LEN.min(NUM_BUTTONS);
-        buf[1..1 + n].copy_from_slice(&self.buttons[..n]);
+        self.write_button_leds(BUTTON_LED_REPORT_ID, &mut buf);
         buf
+    }
+
+    /// Copy the brightness of every button whose LED lives in `report_id`.
+    fn write_button_leds(&self, report_id: u8, buf: &mut [u8]) {
+        for (bit, &level) in self.buttons.iter().enumerate() {
+            if let Some((id, byte)) = button_led_slot(bit) {
+                if id == report_id {
+                    buf[1 + byte] = level;
+                }
+            }
+        }
+    }
+}
+
+/// Where the monochrome LED for the button at input `bit` lives, as
+/// `(report id, data byte)`. LED order differs from input order, so this was
+/// measured on a physical MK2 by lighting one LED byte at a time. (CONFIRMED)
+/// Group buttons (bits 24..=31) are RGB and use `LedState::groups` instead, and
+/// the encoder push (bit 23) has no LED, so both return `None`.
+pub fn button_led_slot(bit: usize) -> Option<(u8, usize)> {
+    match bit {
+        0..=7 => Some((BUTTON_LED_REPORT_ID, bit + 8)), // display buttons
+        8..=15 => Some((BUTTON_LED_REPORT_ID, bit - 8)), // top-left section
+        16..=22 => Some((BUTTON_LED_REPORT_ID, bit + 8)), // master section
+        32..=39 => Some((GROUP_LED_REPORT_ID, bit + 16)), // transport
+        40..=47 => Some((BUTTON_LED_REPORT_ID, bit - 24)), // pad-mode column
+        _ => None,
     }
 }
