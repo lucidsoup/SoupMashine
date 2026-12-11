@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=SoupMashine
+Comment=Collaborative multiplayer DAW core with Maschine MK2 control surface
+Exec=soupmashine
+Icon=soupmashine
+Terminal=true
+Categories=AudioVideo;Audio;

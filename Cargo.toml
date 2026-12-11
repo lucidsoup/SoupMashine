@@ -7,6 +7,11 @@ license = "MIT"
 authors = ["SoupMashine contributors"]
 readme = "README.md"
 
+# `plugin` is the VST3/CLAP instrument (GPL-3.0); `xtask` bundles it.
+# Plain `cargo build`/`cargo test` at the root still only touch this package.
+[workspace]
+members = ["plugin", "xtask"]
+
 [[bin]]
 name = "soupmashine"
 path = "src/main.rs"

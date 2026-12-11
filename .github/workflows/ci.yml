@@ -57,3 +57,28 @@ jobs:
 
       - name: Build full standalone binary
         run: cargo build --features full
+
+  plugin:
+    name: plugin (VST3 + CLAP)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: clippy
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Clippy (plugin + xtask)
+        run: cargo clippy -p soupmashine-plugin -p xtask --all-targets -- -D warnings
+
+      - name: Test (plugin)
+        run: cargo test -p soupmashine-plugin
+
+      - name: Bundle
+        run: |
+          cargo xtask bundle soupmashine-plugin --release
+          test -f "target/bundled/SoupMashine Drums.clap"
+          test -d "target/bundled/SoupMashine Drums.vst3"

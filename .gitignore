@@ -2,3 +2,4 @@
 Cargo.lock
 *.wav
 !assets/*.wav
+/dist

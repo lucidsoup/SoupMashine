@@ -1,0 +1,17 @@
+[package]
+name = "soupmashine-plugin"
+version = "0.1.0"
+edition = "2021"
+description = "SoupMashine's drum engine as a VST3 / CLAP instrument"
+# The VST3 export links Steinberg's GPLv3-licensed VST3 bindings (via nih-plug),
+# so this crate's builds are GPL-3.0. The SoupMashine core stays MIT.
+license = "GPL-3.0-or-later"
+authors = ["SoupMashine contributors"]
+publish = false
+
+[lib]
+crate-type = ["cdylib", "lib"]
+
+[dependencies]
+soupmashine = { path = "..", default-features = false }
+nih_plug = { git = "https://github.com/robbert-vdh/nih-plug.git", rev = "de421011f41a6d10fc8c7a6084e4f4dee0143683", default-features = false, features = ["vst3"] }

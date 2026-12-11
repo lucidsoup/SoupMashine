@@ -1,0 +1,3 @@
+# Bundle names used by `cargo xtask bundle`.
+[soupmashine-plugin]
+name = "SoupMashine Drums"
