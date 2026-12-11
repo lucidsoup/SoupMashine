@@ -51,10 +51,13 @@ pub const ENCODER_OFFSET: usize = MAIN_ENCODER_OFFSET + 1;
 /// Display encoders count 0..=999 and wrap, so deltas are taken modulo 1000.
 /// (CONFIRMED: descriptor logical maximum is 999)
 pub const ENCODER_RANGE: i32 = 1000;
-/// Display encoders are high resolution: a single report can move 80+ counts.
-/// Raw counts are accumulated and emitted as steps of this many counts.
-/// (VERIFY: pending a one-full-turn calibration on hardware)
-pub const ENCODER_COUNTS_PER_STEP: i32 = 10;
+/// One full turn of a display encoder is ~1000 counts, i.e. the 0..=999 value
+/// is the knob's absolute angle. Knob N (left to right) is encoder N.
+/// (CONFIRMED: full-turn calibration of all eight knobs on hardware, 983..1091)
+pub const ENCODER_COUNTS_PER_TURN: i32 = 1000;
+/// Raw counts are accumulated and emitted as steps of this many counts, giving
+/// 100 steps per turn. A single report can move 80+ counts on a fast spin.
+pub const ENCODER_COUNTS_PER_STEP: i32 = ENCODER_COUNTS_PER_TURN / 100;
 /// Full length of input report 0x01, including the id. (CONFIRMED)
 pub const INPUT_REPORT_BUTTONS_LEN: usize = ENCODER_OFFSET + 8 * 2;
 /// Full length of input report 0x20 (32 x 16-bit pad entries), including the id. (CONFIRMED)
