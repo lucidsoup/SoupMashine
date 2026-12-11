@@ -61,12 +61,12 @@ impl InputParser {
 
     fn parse_buttons(&mut self, report: &[u8]) -> Vec<InputEvent> {
         let mut events = Vec::new();
-        // 6 bytes of button bits starting at offset 1.
-        if report.len() < 1 + 6 {
+        // 7 bytes of button bits starting at offset 1.
+        if report.len() < 1 + BUTTON_BYTES {
             return events;
         }
         let mut bits: u64 = 0;
-        for byte in 0..6 {
+        for byte in 0..BUTTON_BYTES {
             bits |= (report[1 + byte] as u64) << (byte * 8);
         }
         let changed = bits ^ self.buttons;
@@ -84,8 +84,8 @@ impl InputParser {
         }
         self.buttons = bits;
 
-        // Main encoder: single nibble right after the button bytes.
-        let main_off = 1 + 6;
+        // Main encoder: low nibble of the byte right after the button bytes.
+        let main_off = MAIN_ENCODER_OFFSET;
         if report.len() > main_off {
             let val = report[main_off] & 0x0F;
             if self.initialized {
@@ -98,7 +98,7 @@ impl InputParser {
         }
 
         // Eight display encoders: 2 bytes (little-endian) each.
-        let enc_off = main_off + 1;
+        let enc_off = ENCODER_OFFSET;
         for i in 0..8 {
             let lo = enc_off + i * 2;
             let hi = lo + 1;
@@ -107,7 +107,7 @@ impl InputParser {
             }
             let val = (report[lo] as u16) | ((report[hi] as u16) << 8);
             if self.initialized {
-                let delta = wrapped_delta_16bit(self.encoders[i], val);
+                let delta = wrapped_delta_encoder(self.encoders[i], val);
                 if delta != 0 {
                     events.push(InputEvent::Encoder {
                         index: (i + 1) as u8,
@@ -173,8 +173,12 @@ fn wrapped_delta_4bit(prev: u8, cur: u8) -> i32 {
     d
 }
 
-/// Signed delta for a 16-bit wrapping counter (display encoders).
-fn wrapped_delta_16bit(prev: u16, cur: u16) -> i32 {
-    let d = cur.wrapping_sub(prev) as i16;
-    d as i32
+/// Signed delta for a display encoder, which counts 0..=999 and wraps.
+fn wrapped_delta_encoder(prev: u16, cur: u16) -> i32 {
+    let range = ENCODER_RANGE;
+    let mut d = (cur as i32 - prev as i32).rem_euclid(range);
+    if d > range / 2 {
+        d -= range;
+    }
+    d
 }

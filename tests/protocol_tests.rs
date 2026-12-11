@@ -41,7 +41,7 @@ fn pad_below_threshold_is_not_a_press() {
 fn button_report_decodes_edges() {
     let mut parser = InputParser::new();
     let idx = Button::Play.bit_index();
-    let mut report = [0u8; 1 + 6];
+    let mut report = [0u8; device::INPUT_REPORT_BUTTONS_LEN];
     report[0] = device::INPUT_REPORT_BUTTONS;
     report[1 + idx / 8] = 1 << (idx % 8);
 
@@ -52,7 +52,8 @@ fn button_report_decodes_edges() {
     }));
 
     // Releasing it (all zero) yields the release edge.
-    let release = [device::INPUT_REPORT_BUTTONS, 0, 0, 0, 0, 0, 0];
+    let mut release = [0u8; device::INPUT_REPORT_BUTTONS_LEN];
+    release[0] = device::INPUT_REPORT_BUTTONS;
     let events = parser.parse(&release);
     assert!(events.contains(&InputEvent::Button {
         button: Button::Play,
@@ -60,15 +61,74 @@ fn button_report_decodes_edges() {
     }));
 }
 
+/// Builds a full 25-byte report 0x01 with the given main encoder nibble and
+/// display encoder values, laid out per the MK2's HID report descriptor.
+fn button_report(main: u8, encoders: [u16; 8]) -> [u8; device::INPUT_REPORT_BUTTONS_LEN] {
+    let mut report = [0u8; device::INPUT_REPORT_BUTTONS_LEN];
+    report[0] = device::INPUT_REPORT_BUTTONS;
+    report[device::MAIN_ENCODER_OFFSET] = main;
+    for (i, value) in encoders.iter().enumerate() {
+        let off = device::ENCODER_OFFSET + i * 2;
+        report[off..off + 2].copy_from_slice(&value.to_le_bytes());
+    }
+    report
+}
+
+#[test]
+fn input_report_layout_matches_hid_descriptor() {
+    // 1 id + 7 button bytes + 1 encoder-nibble byte + 8 x u16 = 25.
+    assert_eq!(device::INPUT_REPORT_BUTTONS_LEN, 25);
+    assert_eq!(device::MAIN_ENCODER_OFFSET, 8);
+    assert_eq!(device::ENCODER_OFFSET, 9);
+    assert_eq!(device::INPUT_REPORT_PADS_LEN, 65);
+    assert_eq!(device::DISPLAY_REPORT_LEN, 9 + device::DISPLAY_CHUNK_BYTES);
+}
+
 #[test]
 fn main_encoder_delta_wraps() {
     let mut parser = InputParser::new();
-    let make = |val: u8| [device::INPUT_REPORT_BUTTONS, 0, 0, 0, 0, 0, 0, val];
     // Prime state.
-    parser.parse(&make(0x0F));
+    parser.parse(&button_report(0x0F, [0; 8]));
     // Wrap from 0x0F to 0x00 should read as +1.
-    let events = parser.parse(&make(0x00));
+    let events = parser.parse(&button_report(0x00, [0; 8]));
     assert!(events.contains(&InputEvent::Encoder { index: 0, delta: 1 }));
+}
+
+#[test]
+fn display_encoder_wraps_at_1000() {
+    let mut parser = InputParser::new();
+    let mut values = [500u16; 8];
+    values[2] = 999;
+    parser.parse(&button_report(0, values));
+
+    // 999 -> 0 is one detent forward, not -999.
+    values[2] = 0;
+    let events = parser.parse(&button_report(0, values));
+    assert_eq!(events, vec![InputEvent::Encoder { index: 3, delta: 1 }]);
+
+    // 0 -> 998 is two detents back.
+    values[2] = 998;
+    let events = parser.parse(&button_report(0, values));
+    assert_eq!(events, vec![InputEvent::Encoder { index: 3, delta: -2 }]);
+}
+
+#[test]
+fn seventh_button_byte_does_not_move_encoders() {
+    let mut parser = InputParser::new();
+    parser.parse(&button_report(0, [0; 8]));
+
+    // Press a button in the 7th byte (bit 48). Under the old 6-byte layout
+    // this byte was misread as the main encoder.
+    let mut report = button_report(0, [0; 8]);
+    report[7] = 0x01;
+    let events = parser.parse(&report);
+    assert_eq!(
+        events,
+        vec![InputEvent::Button {
+            button: Button::Aux48,
+            pressed: true,
+        }]
+    );
 }
 
 #[test]

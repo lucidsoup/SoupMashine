@@ -22,9 +22,33 @@ pub const USB_INTERFACE: u8 = 0;
 
 pub const NUM_PADS: usize = 16;
 pub const NUM_GROUPS: usize = 8;
-pub const NUM_BUTTONS: usize = 48;
+/// One bit per button in input report 0x01. (CONFIRMED: the HID report
+/// descriptor declares 56 x 1-bit fields, i.e. 7 bytes, not 48/6.)
+pub const NUM_BUTTONS: usize = 56;
+pub const BUTTON_BYTES: usize = NUM_BUTTONS / 8;
 /// Main encoder (index 0) plus the eight display encoders (1..=8).
 pub const NUM_ENCODERS: usize = 9;
+
+// ---- Input report 0x01 layout (byte offsets include the report id) --------
+//
+// From the MK2's own HID report descriptor, read off a physical unit via the
+// macOS IORegistry:
+//   bytes 1..=7   56 x 1-bit buttons
+//   byte  8       2 x 4-bit fields (0..15); the main encoder is the low nibble
+//   bytes 9..=24  8 x 16-bit little-endian display encoders, logical range 0..999
+// Total: 1 + 24 = 25 bytes.
+
+/// Byte holding the main encoder nibble. (CONFIRMED offset)
+pub const MAIN_ENCODER_OFFSET: usize = 1 + BUTTON_BYTES;
+/// First byte of the eight 16-bit display encoders. (CONFIRMED offset)
+pub const ENCODER_OFFSET: usize = MAIN_ENCODER_OFFSET + 1;
+/// Display encoders count 0..=999 and wrap, so deltas are taken modulo 1000.
+/// (CONFIRMED: descriptor logical maximum is 999)
+pub const ENCODER_RANGE: i32 = 1000;
+/// Full length of input report 0x01, including the id. (CONFIRMED)
+pub const INPUT_REPORT_BUTTONS_LEN: usize = ENCODER_OFFSET + 8 * 2;
+/// Full length of input report 0x20 (32 x 16-bit pad entries), including the id. (CONFIRMED)
+pub const INPUT_REPORT_PADS_LEN: usize = 1 + 32 * 2;
 
 /// 12-bit pad pressure threshold above which a pad counts as "pressed". (CONFIRMED)
 pub const PAD_THRESHOLD: u16 = 200;
@@ -42,6 +66,10 @@ pub const DISPLAY_PAGES: usize = DISPLAY_HEIGHT / 8;
 pub const DISPLAY_BYTES: usize = DISPLAY_WIDTH * DISPLAY_PAGES; // 2048
 pub const DISPLAY_CHUNKS: usize = DISPLAY_PAGES; // 8 chunks, one page each
 pub const DISPLAY_CHUNK_BYTES: usize = DISPLAY_WIDTH; // 256
+/// Display frames are HID output reports 0xE0 (left) / 0xE1 (right): id + 4 x
+/// 16-bit header words + 256 data bytes = 265, the device's maximum output
+/// report size. (CONFIRMED: HID report descriptor)
+pub const DISPLAY_REPORT_LEN: usize = 1 + 4 * 2 + DISPLAY_CHUNK_BYTES;
 
 // ---- LED report sizes (data bytes, excluding the leading report id) ------
 
