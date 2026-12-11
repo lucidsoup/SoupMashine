@@ -7,8 +7,8 @@
 //! guided capture (press each labelled button, record the bit that changes).
 //! All 48 bits are identified.
 //!
-//! NOTE (VERIFY): the button LED report (0x82) is indexed by `bit_index()` in
-//! `led.rs`. Only the input side was measured; LED order may differ.
+//! LEDs are in a different order from the inputs; `led::button_led_slot` maps a
+//! button's bit to its LED (also measured on hardware).
 
 use core::convert::TryFrom;
 

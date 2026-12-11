@@ -69,7 +69,7 @@ pub fn build_leds(app: &App, engine: &Engine) -> LedState {
         leds.groups[app.active_track / 2] = PAD_PALETTE[app.active_track].dim(0.5);
     }
 
-    // Transport / mode button LEDs (offsets are best-effort; see protocol notes).
+    // Transport / mode button LEDs, indexed by input bit; `led.rs` maps them to LED slots.
     let set = |leds: &mut LedState, b: Button, on: bool| {
         let i = b.bit_index();
         if i < leds.buttons.len() {

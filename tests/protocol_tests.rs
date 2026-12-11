@@ -220,3 +220,30 @@ fn button_bits_match_hardware_capture() {
         assert_eq!(button.bit_index(), bit);
     }
 }
+
+#[test]
+fn button_leds_land_in_measured_slots() {
+    let mut leds = LedState::new();
+    leds.buttons[Button::Play.bit_index()] = 127; // transport -> report 0x81
+    leds.buttons[Button::Display1.bit_index()] = 100; // display row -> 0x82 byte 8
+    leds.buttons[Button::Mute.bit_index()] = 90; // pad-mode column -> 0x82 byte 23
+    leds.buttons[Button::EncoderPush.bit_index()] = 127; // no LED: must go nowhere
+    let reports = leds.encode();
+
+    assert_eq!(reports.groups[1 + 52], 127);
+    assert_eq!(reports.buttons[1 + 8], 100);
+    assert_eq!(reports.buttons[1 + 23], 90);
+    // Only those three bytes are lit across both reports.
+    let lit = reports.groups[1..].iter().chain(&reports.buttons[1..]).filter(|&&b| b != 0).count();
+    assert_eq!(lit, 3);
+}
+
+#[test]
+fn group_color_fills_both_leds() {
+    let mut leds = LedState::new();
+    leds.groups[2] = Color::RED; // group C
+    let reports = leds.encode();
+    let base = 1 + 2 * 6;
+    assert_eq!(&reports.groups[base..base + 6], &[255, 0, 0, 255, 0, 0]);
+    assert!(reports.groups[1..base].iter().all(|&b| b == 0));
+}
