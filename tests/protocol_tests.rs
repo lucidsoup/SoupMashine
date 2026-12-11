@@ -210,6 +210,7 @@ fn button_bits_match_hardware_capture() {
     // Bit positions measured on a physical MK2 with a guided capture.
     assert_eq!(Button::Display1.bit_index(), 0);
     assert_eq!(Button::Control.bit_index(), 9);
+    assert_eq!(Button::Enter.bit_index(), 21);
     assert_eq!(Button::GroupA.bit_index(), 24);
     assert_eq!(Button::Play.bit_index(), 36);
     assert_eq!(Button::Shift.bit_index(), 39);

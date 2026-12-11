@@ -5,7 +5,7 @@
 //!
 //! Every discriminant below is the bit index measured on a physical MK2 with a
 //! guided capture (press each labelled button, record the bit that changes).
-//! Bits 19..=21 fire but weren't identified, so they stay `Aux`.
+//! All 48 bits are identified.
 //!
 //! NOTE (VERIFY): the button LED report (0x82) is indexed by `bit_index()` in
 //! `led.rs`. Only the input side was measured; LED order may differ.
@@ -37,9 +37,10 @@ pub enum Button {
     Volume = 16,
     Swing = 17,
     Tempo = 18,
-    Aux19 = 19,
-    Aux20 = 20,
-    Aux21 = 21,
+    /// Arrow buttons below the big encoder.
+    EncoderLeft = 19,
+    EncoderRight = 20,
+    Enter = 21,
     NoteRepeat = 22,
     /// Pushing the big (main) encoder.
     EncoderPush = 23,
@@ -101,9 +102,9 @@ impl Button {
             Volume => "VOLUME",
             Swing => "SWING",
             Tempo => "TEMPO",
-            Aux19 => "AUX19",
-            Aux20 => "AUX20",
-            Aux21 => "AUX21",
+            EncoderLeft => "ENC<",
+            EncoderRight => "ENC>",
+            Enter => "ENTER",
             NoteRepeat => "NOTE REPEAT",
             EncoderPush => "ENCODER PUSH",
             GroupA => "GROUP A",
